@@ -1,98 +1,199 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+
+type Task = {
+  id: string;
+  text: string;
+  done: boolean;
+};
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [input, setInput] = useState('');
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
+  function addTask() {
+    const trimmed = input.trim();
+    if (!trimmed) return;
+    setTasks(prev => [
+      { id: Date.now().toString(), text: trimmed, done: false },
+      ...prev,
+    ]);
+    setInput('');
+  }
+
+  function toggleTask(id: string) {
+    setTasks(prev =>
+      prev.map(t => (t.id === id ? { ...t, done: !t.done } : t))
+    );
+  }
+
+  function deleteTask(id: string) {
+    setTasks(prev => prev.filter(t => t.id !== id));
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ThemedView style={styles.header}>
+        <ThemedText type="title">My Tasks</ThemedText>
+        <ThemedText style={styles.count}>
+          {tasks.filter(t => !t.done).length} remaining
         </ThemedText>
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
+
+      <ThemedView style={styles.inputRow}>
+        <TextInput
+          style={styles.input}
+          placeholder="Add a new task..."
+          placeholderTextColor="#999"
+          value={input}
+          onChangeText={setInput}
+          onSubmitEditing={addTask}
+          returnKeyType="done"
+        />
+        <Pressable style={styles.addButton} onPress={addTask}>
+          <ThemedText style={styles.addButtonText}>+</ThemedText>
+        </Pressable>
       </ThemedView>
-    </ParallaxScrollView>
+
+      <FlatList
+        data={tasks}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          <ThemedText style={styles.empty}>No tasks yet. Add one above!</ThemedText>
+        }
+        renderItem={({ item }) => (
+          <ThemedView style={styles.taskRow}>
+            <Pressable style={styles.taskMain} onPress={() => toggleTask(item.id)}>
+              <View style={[styles.checkbox, item.done && styles.checkboxDone]}>
+                {item.done && <ThemedText style={styles.checkmark}>✓</ThemedText>}
+              </View>
+              <ThemedText style={[styles.taskText, item.done && styles.taskTextDone]}>
+                {item.text}
+              </ThemedText>
+            </Pressable>
+            <Pressable onPress={() => deleteTask(item.id)} style={styles.deleteButton}>
+              <ThemedText style={styles.deleteText}>✕</ThemedText>
+            </Pressable>
+          </ThemedView>
+        )}
+      />
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    paddingTop: 60,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  count: {
+    color: '#888',
+    marginTop: 4,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    marginHorizontal: 20,
+    marginBottom: 16,
+    gap: 8,
+  },
+  input: {
+    flex: 1,
+    height: 48,
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    color: '#333',
+    backgroundColor: '#fff',
+  },
+  addButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: '#4A90E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addButtonText: {
+    color: '#fff',
+    fontSize: 28,
+    lineHeight: 32,
+  },
+  list: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+    gap: 10,
+  },
+  empty: {
+    textAlign: 'center',
+    color: '#aaa',
+    marginTop: 60,
+    fontSize: 16,
+  },
+  taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  taskMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#4A90E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxDone: {
+    backgroundColor: '#4A90E2',
+  },
+  checkmark: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  taskText: {
+    fontSize: 16,
+    flex: 1,
+  },
+  taskTextDone: {
+    textDecorationLine: 'line-through',
+    color: '#aaa',
+  },
+  deleteButton: {
+    padding: 6,
+  },
+  deleteText: {
+    color: '#e05252',
+    fontSize: 16,
   },
 });
